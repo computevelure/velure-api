@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApi } from '../src/server.mjs';
+test('HTTP resolve, reuse, verification, workflow and invalid requests',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'velure-api-'));
+ const server=await createApi({directory});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});});
+ const base='http://127.0.0.1:'+server.address().port;
+ const post=(path,body)=>fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await (await fetch(base+'/health')).json()).status,'ok');
+ const first=await (await post('/v1/resolve',{input:'hello world'})).json();
+ assert.equal(first.artifact.mode,'execute');
+ const second=await (await post('/v1/resolve',{input:'hello world'})).json();
+ assert.equal(second.artifact.mode,'reuse');
+ assert.equal((await (await post('/v1/verify',{input:'hello world',artifact:second.artifact})).json()).ok,true);
+ assert.equal((await (await post('/v1/verify',{input:'other',artifact:second.artifact})).json()).ok,false);
+ const workflow=await (await post('/v1/workflows',{steps:[{name:'a',input:'hello world'},{name:'b',input:{from:'a',field:'words'}}]})).json();
+ assert.equal(workflow.steps.length,2);
+ assert.equal((await post('/v1/resolve',{input:42})).status,400);
+ assert.equal((await fetch(base+'/missing')).status,404);
+ assert.equal((await fetch(base+'/health',{headers:{origin:'https://example.com'}})).status,403);
+});

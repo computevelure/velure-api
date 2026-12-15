@@ -1,0 +1,21 @@
+{
+  "name": "velure-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/server.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/cli.mjs"
+  },
+  "dependencies": {
+    "velure-composer": "git+https://github.com/computevelure/velure-composer.git#db07ef1763dc65ad882f9077367b0d484b4a01ca",
+    "velure-core": "git+https://github.com/computevelure/velure-core.git#53a9d3944e170ad5f31030e4b22758d2a515146f",
+    "velure-runtime": "git+https://github.com/computevelure/velure-runtime.git#2bd11c401929d3432f68205693028a84247f0848",
+    "velure-artifacts": "git+https://github.com/computevelure/velure-artifacts.git#be00da64ef19d4b925d18c0ba1e1393a7e3e4860",
+    "velure-verifier": "git+https://github.com/computevelure/velure-verifier.git#f5e23e5b4bb6e09f79cb2ef62e90c2ab98497314"
+  }
+}
