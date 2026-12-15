@@ -15,3 +15,30 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm install --ignore-scripts
       - run: npm test
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start local container
+        run: |
+          echo "VELURE_API_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: docker compose up -d --build --wait
+      - name: Check authentication and persistence across restart
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const base='http://127.0.0.1:8787';
+          const post=auth=>fetch(base+'/v1/resolve',{method:'POST',headers:{'content-type':'application/json',...(auth?{authorization:'Bearer '+process.env.VELURE_API_TOKEN}:{})},body:JSON.stringify({input:'container smoke test'})});
+          assert.equal((await post(false)).status,401);
+          const first=await post(true);assert.equal(first.status,200);
+          const artifact=(await first.json()).artifact;assert.equal(artifact.mode,'execute');
+          execFileSync('docker',['compose','restart','api'],{stdio:'inherit'});
+          let healthy=false;
+          for(let i=0;i<30;i++){try{healthy=(await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok;}catch{}if(healthy)break;await new Promise(r=>setTimeout(r,1000));}
+          assert.ok(healthy);
+          const next=await post(true);assert.equal(next.status,200);
+          const reused=(await next.json()).artifact;assert.equal(reused.mode,'reuse');assert.equal(reused.id,artifact.id);
+          JS
+      - if: always()
+        run: docker compose down -v

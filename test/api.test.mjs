@@ -25,3 +25,18 @@ test('HTTP resolve, reuse, verification, workflow and invalid requests',async t=
  assert.equal((await fetch(base+'/missing')).status,404);
  assert.equal((await fetch(base+'/health',{headers:{origin:'https://example.com'}})).status,403);
 });
+
+test('requires a valid bearer token when authentication is enabled',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'velure-auth-'));
+ const token='a'.repeat(48);
+ await assert.rejects(createApi({directory,apiToken:'short'}),TypeError);
+ const server=await createApi({directory,apiToken:token});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});});
+ const base='http://127.0.0.1:'+server.address().port;
+ const post=authorization=>fetch(base+'/v1/resolve',{method:'POST',headers:{'content-type':'application/json',...(authorization?{authorization}:{})},body:JSON.stringify({input:'protected'})});
+ assert.equal((await fetch(base+'/health')).status,200);
+ assert.equal((await post()).status,401);
+ assert.equal((await post('Bearer wrong')).status,401);
+ assert.equal((await post('Bearer '+token)).status,200);
+});

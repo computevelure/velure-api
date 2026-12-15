@@ -1,0 +1,22 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      VELURE_API_TOKEN: "${VELURE_API_TOKEN:?Generate a private API token first}"
+    volumes:
+      - velure-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.5
+    init: true
+    restart: unless-stopped
+volumes:
+  velure-data:
